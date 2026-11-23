@@ -292,7 +292,7 @@ TIMESTAMP=$(date +"%Y%m%d%H%M%S")
 > 待提交文件数：<总文件数>（新增 A 个 / 修改 M 个 / 删除 D 个）
 > 提交点：<N> 个
 
-⬜### Commit 1: <简要描述>
+### ⬜ Commit 1: <简要描述>
 **Commit Message**: `<type>: <中文描述>`
 **涉及文件** (<M> 个)：
 
@@ -313,7 +313,7 @@ git commit -m "<type>: <中文描述>"
 
 ---
 
-⬜### Commit 2: <简要描述>
+### ⬜ Commit 2: <简要描述>
 ...
 
 ---
@@ -522,7 +522,7 @@ git commit -m "<type>: <中文描述>"
    **匹配规则**：`--format="%s"` 输出的 subject 必须与计划中的 Commit Message **完全一致**（去除首尾空格后），才视为已提交。若仅为子串包含关系（如计划为 `feat: 实现用户模块`，历史为 `feat: 实现用户模块权限校验`），**不算匹配**。
 3. **更新计划文件**：对每个已提交的 Commit，使用**按串替换的改文件工具**（见「术语对照」）执行以下修改：
    - **汇总表格**：将对应行的 `⬜未完成` 替换为 `✅已完成`，同时将提交 ID 列从 `-` 替换为 `git log` 返回的 commit short hash（如 `a1b2c3d`）
-   - **Commit 章节标题**：将 `⬜### Commit N:` 替换为 `✅### Commit N:`
+   - **Commit 章节标题**：将 `### ⬜ Commit N:` 替换为 `### ✅ Commit N:`
 4. **同步更新待办状态**：将对应待办项标记为 `completed`（无待办工具时在正文清单标 ✅）
 5. **输出更新摘要**：列出哪些 Commit 状态发生了变化
 
@@ -532,14 +532,14 @@ git commit -m "<type>: <中文描述>"
 ```markdown
 | 1 | backend | `chore: 更新 .gitignore` | 2 | ⬜未完成 | - |
 
-⬜### Commit 1: 更新 .gitignore 和 README
+### ⬜ Commit 1: 更新 .gitignore 和 README
 ```
 
 更新后：
 ```markdown
 | 1 | backend | `chore: 更新 .gitignore` | 2 | ✅已完成 | a1b2c3d |
 
-✅### Commit 1: 更新 .gitignore 和 README
+### ✅ Commit 1: 更新 .gitignore 和 README
 ```
 
 **注意事项：**
