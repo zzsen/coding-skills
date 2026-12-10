@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
 # =============================================================================
-# worktree-merge-back.sh — 交付：rebase → merge 回源分支 → 清理 worktree
+# worktree-merge-back.sh — 交付：fetch 最新 → rebase → merge（--no-ff）→ 清理 worktree
 # =============================================================================
-# 【功能】Phase 7 完成 archive + 验收通过后执行：把 feature 分支 rebase 到源分支最新，
-#         再 merge 回源分支；成功后移除 worktree（默认删除已合并分支）并更新登记表
-#         status=merged。**冲突一律停下交用户，绝不自动 resolve。**
+# 【功能】Phase 7 完成 archive + 验收通过后执行：先 fetch 拉取主干最新 → feature 分支 rebase
+#         到最新源分支 → 再 merge（默认 --no-ff，不压平/squash）回源分支；成功后移除 worktree
+#         （默认删除已合并分支）并更新登记表 status=merged。**冲突一律停下交用户，绝不自动 resolve。**
 # 【调用阶段】Phase 7 完成 /opsx:archive 与验收之后。
 # 【输入】--change-name <name>（必需）--kind feature|fix（必需）
 #         --base-branch <branch>（可选，默认取自登记表；取不到则必需）
 #         --repo <path>（可选，显式指定 git 仓库根，多仓库场景用）
 #         --keep-branch（可选，merge 后保留分支，默认删除）
-#         --no-ff（默认 merge 用 --no-ff；不加则允许 fast-forward）
+#         --no-ff（默认 merge 用 --no-ff 保留提交历史；不加则允许 fast-forward）
 #         --no-rebase（默认 rebase；跳过用此标志）
 #         --dry-run（只预览计划不执行）
 # 【输出】stdout：每步 STEP / RESULT；exit 0 成功，非 0 失败（含冲突 / 脏工作树 / 分支未合并）。
-# 【流程】定位分支与 worktree → 校验（存在 / 干净 / 源分支匹配）→ [rebase] → [merge]
-#         → worktree remove → [branch delete] → 更新登记表。
+# 【流程】定位分支与 worktree → 校验（存在 / 干净 / 源分支匹配）→ [fetch 拉取主干最新 + 快进基分支]
+#         → [rebase] → [merge --no-ff] → worktree remove → [branch delete] → 更新登记表。
 # 【用法】bash <skill_root>/scripts/worktree-merge-back.sh --change-name user-management --kind feature
 # =============================================================================
 set -euo pipefail
@@ -105,16 +105,44 @@ if [ -n "$(git -C "$GIT_ROOT" status --porcelain | grep -v '^??')" ]; then
 fi
 
 if [ "$DRY_RUN" = true ]; then
-  echo "DRY_RUN: 将执行 — rebase($REBASE) → merge($NO_FF → --no-ff=$NO_FF) → worktree remove → branch delete($([ "$KEEP_BRANCH" = false ] && echo yes || echo no))"
+  echo "DRY_RUN: 将执行 — fetch 拉取主干最新 → rebase($REBASE) → merge(--no-ff=$NO_FF) → worktree remove → branch delete($([ "$KEEP_BRANCH" = false ] && echo yes || echo no))"
   echo "RESULT: DRY_RUN_OK"
   exit 0
 fi
 
+# ── fetch 拉取主干最新（rebase/merge 都基于最新主干，不压平）─────────────────
+UPSTREAM="$(git -C "$GIT_ROOT" rev-parse --abbrev-ref "$BASE_BRANCH@{upstream}" 2>/dev/null || true)"
+REBASE_TARGET="$BASE_BRANCH"
+if [ -n "$UPSTREAM" ]; then
+  echo "STEP fetch: 拉取最新代码（$UPSTREAM）"
+  set +e
+  git -C "$GIT_ROOT" fetch --prune "${UPSTREAM%%/*}"
+  RC=$?
+  set -e
+  if [ "$RC" -ne 0 ]; then
+    echo "RESULT: FAIL（fetch 失败，rc=${RC}）" >&2
+    exit "$RC"
+  fi
+  echo "STEP 快进基分支: $BASE_BRANCH → $UPSTREAM"
+  set +e
+  git -C "$GIT_ROOT" merge --ff-only "$UPSTREAM"
+  RC=$?
+  set -e
+  if [ "$RC" -ne 0 ]; then
+    echo "RESULT: FAIL（本地 $BASE_BRANCH 无法快进到 $UPSTREAM，本地与远端分叉，请先处理后再交付）" >&2
+    exit "$RC"
+  fi
+  REBASE_TARGET="$UPSTREAM"
+  echo "STEP fetch: 完成"
+else
+  echo "STEP fetch: 跳过（$BASE_BRANCH 无上游）"
+fi
+
 # ── rebase ──────────────────────────────────────────────────────────────────
 if [ "$REBASE" = true ]; then
-  echo "STEP rebase: $BRANCH onto $BASE_BRANCH"
+  echo "STEP rebase: $BRANCH onto $REBASE_TARGET"
   set +e
-  git -C "$WT_PATH" rebase "$BASE_BRANCH"
+  git -C "$WT_PATH" rebase "$REBASE_TARGET"
   RC=$?
   set -e
   if [ "$RC" -ne 0 ]; then
@@ -126,7 +154,7 @@ else
   echo "STEP rebase: 跳过（--no-rebase）"
 fi
 
-# ── merge ───────────────────────────────────────────────────────────────────
+# ── merge（不压平：默认 --no-ff，保留 feature 分支提交历史）─────────────────
 MERGE_ARGS=(merge)
 [ "$NO_FF" = true ] && MERGE_ARGS+=(--no-ff)
 MERGE_ARGS+=("$BRANCH")

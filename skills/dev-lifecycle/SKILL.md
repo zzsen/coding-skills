@@ -296,7 +296,7 @@ Explore 输出结构与 AskUserQuestion 时机见 [phase1.md](phases/phase1.md) 
   → Phase 5（worktree）Lint ↔ Phase 4（循环至通过）→ 5.lint-report.md
   → Phase 6（worktree）文档 → 6.docs-update.md
   → Phase 7 验收 → /opsx:archive（worktree）+ 7.acceptance.md（main）
-  → [git] 验收通过后：worktree-merge-back（rebase → merge → 清理）
+  → [git] 验收通过后：worktree-merge-back（fetch 最新 → rebase → merge --no-ff → 清理）
   → 用户反馈 → 回退 Phase 3
 ```
 
@@ -325,7 +325,7 @@ Explore 输出结构与 AskUserQuestion 时机见 [phase1.md](phases/phase1.md) 
 | Phase 4 | Phase 5 | **`run-tests` 全量通过**（`TESTS: pass`）且已补自动化测试；或用户 AskUserQuestion 确认跳过 |
 | Phase 5 | Phase 6 | Lint 零错误 |
 | Phase 6 | Phase 7 | 文档完成 |
-| Phase 7 | 完成 | 验收 + **`/opsx:archive`** 或 **`openspec-archive-change`** + **`worktree-merge-back`**（git 必做：rebase → merge → 清理） |
+| Phase 7 | 完成 | 验收 + **`/opsx:archive`** 或 **`openspec-archive-change`** + **`worktree-merge-back`**（git 必做：fetch 最新 → rebase → merge `--no-ff` → 清理） |
 | Phase 7 | Phase 3 | 验收后反馈 |
 | Phase 5 | Phase 4 | Lint 修复后强制回退测试 |
 
@@ -333,7 +333,7 @@ Explore 输出结构与 AskUserQuestion 时机见 [phase1.md](phases/phase1.md) 
 
 > **目的**：一个 change = 一个分支 + 一个独立 worktree，**主工作树始终留在源分支（通常 `main`）**，
 > 并行功能各占一个 `.worktrees/<branch>`，互不踩源码。
-> **非 git 项目**无法用 worktree，须由 Agent AskUserQuestion 确认（单工作树或先 `git init`），**不得静默跳过**。仓库类型在 project-config 初始化时由 `detect-repos` 探测记录（single / multi / none）。rebase / merge /
+> **非 git 项目**无法用 worktree，须由 Agent AskUserQuestion 确认（单工作树或先 `git init`），**不得静默跳过**。仓库类型在 project-config 初始化时由 `detect-repos` 探测记录（single / multi / none）。fetch / rebase / merge /
 > worktree 清理由 `worktree-merge-back` 执行，**冲突一律停下交用户，绝不自动 resolve**。
 
 **铁律（git 仓库内必须遵守）**
@@ -364,7 +364,7 @@ Explore 输出结构与 AskUserQuestion 时机见 [phase1.md](phases/phase1.md) 
 | `gate-phase3` | Phase 3（创建后确认 / 续做定位） | **状态查询**：某 change 在仓库内是否有 active worktree，输出 target / base / path；只查询不决策 |
 | `worktree-create` | Phase 3 | 建 worktree 并登记（支持 `--repo` 多仓库） |
 | `worktree-status` | 场景判定 / resume | 列出 worktree 与登记表状态 |
-| `worktree-merge-back` | Phase 7 后 | rebase → merge → 清理 → 登记 merged |
+| `worktree-merge-back` | Phase 7 后 | fetch 最新 → rebase → merge `--no-ff` → 清理 → 登记 merged |
 
 **开发期（Phase 3~6）**
 
@@ -375,7 +375,7 @@ Explore 输出结构与 AskUserQuestion 时机见 [phase1.md](phases/phase1.md) 
 **合并（Phase 7 完成后）**
 
 1. Phase 7：`/opsx:archive`（worktree 内）→ 7.acceptance.md（主工作树）→ 用户验收通过。
-2. `worktree-merge-back --change-name <name> --kind feature|fix`：rebase（到源分支最新）→ merge（默认 `--no-ff`）→ worktree remove → 删分支 → 登记表置 `merged`。
+2. `worktree-merge-back --change-name <name> --kind feature|fix`：**fetch 拉取主干最新** → rebase（到最新源分支）→ merge（默认 `--no-ff`，**不压平**，保留分支提交历史）→ worktree remove → 删分支 → 登记表置 `merged`。
 
 **resume / 续做**
 
@@ -460,7 +460,7 @@ bash <skill_root>/scripts/next-task-id.sh
 6. 用户确认 Phase 1 → **`writing-plans` Skill** → 2.plan.md
 6.5 [git] 读 project-config 仓库类型（`detect-repos` 初始化记录）→ 确定受影响仓库 → AskUserQuestion 是否 worktree → 用则 `worktree-create --repo`；决策写入 3.dev.md「Worktree 隔离上下文」
 7. Phase 3（worktree）：**`executing-plans`** 按 Wave TDD → 全部 Wave ✅ → **`/opsx:apply`**（仅剩余 tasks）→ Phase 4~7（worktree）
-7.5 [git] Phase 7 验收 + archive 后 → `worktree-merge-back`（rebase → merge → 清理）
+7.5 [git] Phase 7 验收 + archive 后 → `worktree-merge-back`（fetch 最新 → rebase → merge `--no-ff` → 清理）
 ```
 
 ---

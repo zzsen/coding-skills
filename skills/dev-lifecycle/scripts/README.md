@@ -46,7 +46,7 @@
 | **update-proposal-links** | `update-proposal-links.ps1` / `.sh` | Phase 7 归档后 | 更新 archive 链接 | `--plan-dir`、`--change-name`、`--archive-date` | `LINKS_UPDATED: N` |
 | **worktree-create** | `worktree-create.ps1` / `.sh` | Phase 3 入口（`gate-phase3` 判定后） | 创建隔离 worktree（`git worktree add -b`）并登记（含仓库根）；自动把 `.worktrees/` 写入 `.gitignore` | `--change-name`、`--kind feature\|fix`、`--base-branch`（默认当前分支）、可选 `--repo` | `WORKTREE_CREATED` 行 + `RESULT: OK` |
 | **worktree-status** | `worktree-status.ps1` / `.sh` | 场景判定 / resume | 汇总 `git worktree list` 与登记表，定位未完成 change | `--json`、可选 `--repo` | 每 worktree 一行 / JSON |
-| **worktree-merge-back** | `worktree-merge-back.ps1` / `.sh` | Phase 7 后 | rebase → merge 回源分支 → worktree remove → 更新登记表 | `--change-name`、`--kind`、`--base-branch`、可选 `--repo`、`--keep-branch`、`--ff`、`--no-rebase`、`--dry-run` | 每步 `STEP` / `RESULT: OK` |
+| **worktree-merge-back** | `worktree-merge-back.ps1` / `.sh` | Phase 7 后 | fetch 拉取主干最新 → rebase → merge `--no-ff`（不压平）回源分支 → worktree remove → 更新登记表 | `--change-name`、`--kind`、`--base-branch`、可选 `--repo`、`--keep-branch`、`--ff`、`--no-rebase`、`--dry-run` | 每步 `STEP` / `RESULT: OK` |
 
 ## 常用命令
 
@@ -76,7 +76,7 @@ bash <skill_root>/scripts/run-lint.sh dev-plan/.../
 - **worktree 隔离**：`worktree-create` / `worktree-status` / `worktree-merge-back` 三件套配合使用。
   - 隔离决策点：Phase 3 入口，读 project-config 仓库类型（`detect-repos` 初始化记录）→ 确定受影响仓库 → **必问用户**（非 git → 单工作树 / 先 `git init`；多仓库 → 只对受影响仓库；single → 是否用 worktree + 源分支默认当前分支，用则 `worktree-create --repo`）；`gate-phase3` 只做状态查询。
   - 分支名 `{feature|fix}-<change-name>`，worktree 落在 `.worktrees/<branch>`；`worktree-create` 会自动把 `.worktrees/` 追加进 `.gitignore`。
-  - 交付点：Phase 7 完成 archive + 验收后，`worktree-merge-back` 依次 rebase（到源分支最新）→ merge（默认 `--no-ff`）→ worktree remove → 删分支 → 登记表 `status=merged`。**冲突一律停下交用户，不自动 resolve。**
+  - 交付点：Phase 7 完成 archive + 验收后，`worktree-merge-back` 依次 fetch 拉取主干最新 → rebase（到最新源分支）→ merge（默认 `--no-ff`，**不压平**）→ worktree remove → 删分支 → 登记表 `status=merged`。**冲突一律停下交用户，不自动 resolve。**
   - 登记表：`.dev-lifecycle/worktrees.tsv`（TSV，8 列）；resume 时用 `worktree-status` 定位「未完成的 change 在哪个 worktree」。
 - **writing-plans**、**AskUserQuestion 确认**、**/opsx:*** 命令不可由脚本替代。
 - `run-lint` 当前硬编码 `backend/` + `frontend/`；多语言扩展见 [phase5.md](../phases/phase5.md)。

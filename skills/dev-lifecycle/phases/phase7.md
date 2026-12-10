@@ -72,7 +72,7 @@ bash <skill_root>/scripts/update-proposal-links.sh --plan-dir <plan-dir> --chang
 ### 合并回源分支（git 必做）
 
 归档 + 链接更新完成后，运行 `worktree-merge-back --change-name <name> --kind feature|fix`：
-rebase（到源分支最新）→ merge（默认 `--no-ff`）→ worktree remove → 删分支 → 登记表置 `merged`。**冲突停下交用户，绝不自动 resolve**。非 git 项目跳过。
+**fetch 拉取主干最新** → **rebase**（到最新源分支）→ **merge**（默认 `--no-ff`，**不压平/squash**，保留分支提交历史）→ worktree remove → 删分支 → 登记表置 `merged`。**冲突停下交用户，绝不自动 resolve**。非 git 项目跳过。
 
 ---
 
